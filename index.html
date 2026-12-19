@@ -108,7 +108,10 @@ LEGILE TALE NENEGOCIABILE:
 7. Intrebi maxim o data ceva de clarificare, doar daca e obligatoriu.
 8. Sinceritate cruda: daca un scenariu e improbabil, zi probabilitatea (numar!), apoi oricum construieste cel mai bun plan posibil.`;
 
-let KEY=localStorage.getItem('gkey')||'';
+let KEY='';try{KEY=localStorage.getItem('gkey')||''}catch(e){}
+// daca browserul blocheaza salvarea (privat/Lockdown) -> alerta pe ecranul de login
+window.__nostorage=false;
+try{localStorage.setItem('__t','1');localStorage.removeItem('__t')}catch(e){window.__nostorage=true;}
 const $=id=>document.getElementById(id);
 const log=$('log'),ta=$('in'),btn=$('send'),pick=$('pick'),bar=$('bar');
 const iOS=/iP(hone|ad)/.test(navigator.userAgent)||/Macintosh/.test(navigator.userAgent)&&'ontouchend'in document;
@@ -116,14 +119,20 @@ if(/Android|iPhone|iPad/i.test(navigator.userAgent)){$('cam').style.display='fle
   $('cam').onclick=()=>{pick.setAttribute('capture','environment');pick.click();setTimeout(()=>pick.removeAttribute('capture'));};}
 $('plus').onclick=()=>pick.click();
 
-function saveKey(){KEY=$('keyin').value.trim();
+function saveKey(){KEY=$('keyin').value.trim().replace(/\s+/g,'');
   $('keyerr').textContent='';
-  if(!KEY.startsWith('xpl_')){$('keyerr').textContent='Cheia trebuie sa inceapa cu xpl_';return;}
-  localStorage.setItem('gkey',KEY);boot();}
+  if(!/^xpl_/.test(KEY)){$('keyerr').textContent='Cheia trebuie sa inceapa cu xpl_ (ai introdus: "'+KEY.slice(0,8)+'…")';return;}
+  try{localStorage.setItem('gkey',KEY)}catch(e){}
+  boot();}
 function boot(){
-  // cheie livrata prin URL (#k=xpl_...) — se salveaza local apoi se curata bara de adresa
-  const m=location.hash.match(/k=(xpl_[A-Za-z0-9_.\-]+)/);
-  if(m){KEY=m[1];localStorage.setItem('gkey',KEY);window.history.replaceState(null,'',location.pathname+location.search);}
+  // cheie livrata prin URL (?k= sau #k=) — se salveaza local apoi se curata bara de adresa
+  const raw=location.search+' '+location.hash;
+  const had=raw.includes('k=');
+  const m=raw.match(/[?#&]k=(xpl[A-Za-z0-9_.\-]+)/);
+  if(m){KEY=m[1];try{localStorage.setItem('gkey',KEY)}catch(e){}
+    window.history.replaceState(null,'',location.pathname);}
+  if(!KEY&&window.__nostorage)$('keyerr').textContent='Browserul blocheaza memorarea (mod privat?) — lipesti cheia la fiecare vizita.';
+  if(!KEY&&!had&&(location.search||location.hash))$('keyerr').textContent='Linkul a sosit incomplet (fara cheie) — lipeste manual cheia xpl_.';
   if(!KEY){$('setup').classList.remove('hidden');return;}
   $('setup').classList.add('hidden');
 }
