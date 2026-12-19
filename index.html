@@ -108,7 +108,20 @@ LEGILE TALE NENEGOCIABILE:
 7. Intrebi maxim o data ceva de clarificare, doar daca e obligatoriu.
 8. Sinceritate cruda: daca un scenariu e improbabil, zi probabilitatea (numar!), apoi oricum construieste cel mai bun plan posibil.`;
 
-let KEY='';try{KEY=localStorage.getItem('gkey')||''}catch(e){}
+function sGet(k){try{const v=localStorage.getItem(k);if(v)return v}catch(e){}
+  try{const m=document.cookie.match(new RegExp('(?:^|; )'+k+'=([^;]*)'));if(m)return m[1]}catch(e){}return ''}
+function sSet(k,v){try{localStorage.setItem(k,v)}catch(e){}
+  try{document.cookie=k+'='+v+';max-age=31536000;path=/;SameSite=Lax'}catch(e){}
+  try{idbSet(k,v)}catch(e){}}
+function idbSet(k,v){try{const r=indexedDB.open('glm',1);
+  r.onupgradeneeded=()=>r.result.createObjectStore('kv');
+  r.onsuccess=()=>{try{r.result.transaction('kv','readwrite').objectStore('kv').put(v,k)}catch(e){}}}catch(e){}}
+function idbGet(k,cb){try{const r=indexedDB.open('glm',1);
+  r.onupgradeneeded=()=>r.result.createObjectStore('kv');
+  r.onerror=()=>cb('');
+  r.onsuccess=()=>{try{const q=r.result.transaction('kv').objectStore('kv').get(k);
+    q.onsuccess=()=>cb(q.result||'');q.onerror=()=>cb('')}catch(e){cb('')}}}catch(e){cb('')}}
+let KEY=sGet('gkey')||'';
 // daca browserul blocheaza salvarea (privat/Lockdown) -> alerta pe ecranul de login
 window.__nostorage=false;
 try{localStorage.setItem('__t','1');localStorage.removeItem('__t')}catch(e){window.__nostorage=true;}
@@ -122,21 +135,23 @@ $('plus').onclick=()=>pick.click();
 function saveKey(){KEY=$('keyin').value.trim().replace(/\s+/g,'');
   $('keyerr').textContent='';
   if(!/^xpl_/.test(KEY)){$('keyerr').textContent='Cheia trebuie sa inceapa cu xpl_ (ai introdus: "'+KEY.slice(0,8)+'…")';return;}
-  try{localStorage.setItem('gkey',KEY)}catch(e){}
+  sSet('gkey',KEY);
   boot();}
 function boot(){
   // cheie livrata prin URL (?k= sau #k=) — se salveaza local apoi se curata bara de adresa
   const raw=location.search+' '+location.hash;
   const had=raw.includes('k=');
   const m=raw.match(/[?#&]k=(xpl[A-Za-z0-9_.\-]+)/);
-  if(m){KEY=m[1];try{localStorage.setItem('gkey',KEY)}catch(e){}
+  if(m){KEY=m[1];sSet('gkey',KEY);
     window.history.replaceState(null,'',location.pathname);}
   if(!KEY&&window.__nostorage)$('keyerr').textContent='Browserul blocheaza memorarea (mod privat?) — lipesti cheia la fiecare vizita.';
   if(!KEY&&!had&&(location.search||location.hash))$('keyerr').textContent='Linkul a sosit incomplet (fara cheie) — lipeste manual cheia xpl_.';
-  if(!KEY){$('setup').classList.remove('hidden');return;}
+  if(!KEY){$('setup').classList.remove('hidden');
+    idbGet('gkey',v=>{if(v&&v.startsWith('xpl_')&&!KEY){KEY=v;$('setup').classList.add('hidden');}});
+    return;}
   $('setup').classList.add('hidden');
 }
-$('gear').onclick=()=>{const k=prompt('Schimbi cheia doar daca faci una noua pe platform.experientiallabs.ai. Cheie noua:','xpl_');if(k&&k.startsWith('xpl_')){KEY=k;localStorage.setItem('gkey',k);}};
+$('gear').onclick=()=>{const k=prompt('Schimbi cheia doar daca faci una noua pe platform.experientiallabs.ai. Cheie noua:','xpl_');if(k&&k.startsWith('xpl_')){KEY=k.replace(/\s+/g,'');sSet('gkey',KEY);}};
 let pending=[],history=[];
 try{history=JSON.parse(localStorage.getItem('gc_hist')||'[]')}catch{}
 function save(){try{localStorage.setItem('gc_hist',JSON.stringify(history.slice(-40)))}catch{}}
